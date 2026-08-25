@@ -1,5 +1,19 @@
-import { createHash, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
+
+/**
+ * Per-process key used only to length-normalise the two values before they are
+ * compared. Hashing both sides keeps the buffers the same size, so
+ * timingSafeEqual never throws on a length mismatch and the secret's length is
+ * not observable from response timing either.
+ */
+const COMPARE_KEY = randomBytes(32);
+
+function secretEquals(actual: string, expected: string): boolean {
+  const left = createHmac('sha256', COMPARE_KEY).update(actual).digest();
+  const right = createHmac('sha256', COMPARE_KEY).update(expected).digest();
+  return timingSafeEqual(left, right);
+}
 
 export type ControllerClientRecord = {
   clientId: string;
@@ -127,5 +141,9 @@ export function canRegisterControllerClient(
     return true;
   }
 
-  return req.headers['x-otto-registration-secret'] === options.controllerRegistrationSecret;
+  const presented = req.headers['x-otto-registration-secret'];
+  if (typeof presented !== 'string') {
+    return false;
+  }
+  return secretEquals(presented, options.controllerRegistrationSecret);
 }

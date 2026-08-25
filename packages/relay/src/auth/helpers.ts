@@ -1,10 +1,18 @@
+import { randomInt } from 'node:crypto';
+
 import { jwtVerify, SignJWT } from 'jose';
 import type { OttoRole } from '@telepat/otto-protocol';
 import type { PairingChallenge, ReplayState } from '../relay-models-schemas.js';
 
+/**
+ * Pairing codes are the key that claims a challenge, so they must be
+ * unpredictable, not merely unique. Math.random() is a public-state PRNG:
+ * observing a few outputs is enough to recover the generator state and derive
+ * the codes issued to other nodes.
+ */
 export function randomCode(): string {
-  const a = Math.floor(100 + Math.random() * 900);
-  const b = Math.floor(100 + Math.random() * 900);
+  const a = 100 + randomInt(900);
+  const b = 100 + randomInt(900);
   return `${a}-${b}`;
 }
 
